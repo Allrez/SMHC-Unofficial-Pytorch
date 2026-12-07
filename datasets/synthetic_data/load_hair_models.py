@@ -89,7 +89,7 @@ def extract_surface(
     print(f"saved extracted surface positions at: {ps_save_file}")
 
     # for debug
-    surface_strands_pc = trimesh.Trimesh(surface_points)
+    surface_strands_pc = trimesh.Trimesh(surface_points, process=False)
     write = surface_strands_pc.export(
         os.path.join(output_model_folder, "surface_pcs.ply")
     )
@@ -194,10 +194,16 @@ def load_hair(args, model_type: str):
         pps_file = os.path.join(
             os.path.dirname(args.input_path), args.input_points_per_strand_list
         )
-        if os.path.exists(pps_file):
+        if args.input_points_per_strand_list and os.path.isfile(pps_file):
             with open(pps_file, "rb") as f:
                 points_per_strand = np.load(f)
             points_per_strand = torch.from_numpy(points_per_strand).int()
+
+            if int(points_per_strand.sum()) != positions.shape[0]:
+                raise ValueError(
+                    f"The points per strand list ({pps_file}) sums to {int(points_per_strand.sum())} points, "
+                    f"but the hair model has {positions.shape[0]} points!"
+                )
 
         elif args.fixed_points_num_per_strand > 0:
             if (positions.shape[0] % args.fixed_points_num_per_strand) != 0:
@@ -227,8 +233,12 @@ def load_hair(args, model_type: str):
     )
 
     if args.save_hair_model:
-        # save the interpolated strands as ply file plus the accompanied points per strand number
-        interpolated_strands_pc = trimesh.Trimesh(interpolated_positions.numpy())
+        # save the interpolated strands as ply file plus the accompanied points per strand number,
+        # keeping every vertex in its order (no merging of repeated points), so that the
+        # file matches the points per strand list
+        interpolated_strands_pc = trimesh.Trimesh(
+            interpolated_positions.numpy(), process=False
+        )
         i_s_save_file = os.path.join(
             args.output_model_folder, "strands_interpolated.ply"
         )
@@ -253,7 +263,12 @@ if __name__ == "__main__":
     parser = ArgumentParser(conflict_handler="resolve")
 
     parser.add_argument("--input_path", default="", type=str)
-    parser.add_argument("--input_points_per_strand_list", default="", type=str)
+    parser.add_argument(
+        "--input_points_per_strand_list",
+        default="",
+        type=str,
+        help="file name of the points per strand list (.npy) of a .ply hair model, in the folder of --input_path",
+    )
     parser.add_argument("--cameras_calibration_path", default="", type=str)
     parser.add_argument("--finest_distance_measure", default=0.00099, type=float)
     parser.add_argument("--hair_surface_depth", default=0.0004, type=float)

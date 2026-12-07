@@ -141,7 +141,7 @@ namespace solution
         const bool verbose=false
     );
 
-    void calculate_hair_metrics(
+    torch::Tensor calculate_hair_metrics(
         const torch::Tensor& position_thresholds,
         const torch::Tensor& direction_thresholds,
         const torch::Tensor& gt_positions,

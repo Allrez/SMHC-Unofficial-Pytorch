@@ -79,7 +79,7 @@ def compute_quantitative_measures_pc_comparison(args):
         args.direction_evaluation_thresholds, dtype=torch.float32
     )
 
-    calculate_hair_metrics(
+    return calculate_hair_metrics(
         pos_thresholds,
         dir_thresholds,
         gt_positions_torch,

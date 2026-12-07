@@ -448,7 +448,7 @@ def calculate_hair_metrics(
     estimated_positions: Float32[Tensor, "num_points 3"],
     estimated_directions: Float32[Tensor, "num_points 3"],
     verbose: bool = False,
-) -> None:
+) -> Float32[Tensor, "num_thresholds 3"]:
     """Compute quantitative metrics on the estimated strands.
 
         Metrics are calculated as the following. Assume we have two sets of points. For each point in set1 we check in set2 if there exists a
@@ -456,6 +456,8 @@ def calculate_hair_metrics(
         set1 as valid and otherwise as invalid.
         Precision of estimations is computed by fixing set1 as the estimated and set2 as the ground truth strands.
         Recall is computed the other way by choosing set1 as the groud truth and set2 as the estimated strands.
+        Directions are compared by the undirected angle between them (a direction and its reverse are equivalent), and a
+        direction of zero length matches no direction. The F-score is 0 when precision and recall are both 0.
 
     Args:
         position_thresholds (Tensor, with shape [__num_thresholds__]): different thresholds (meter) on the tolerated positional error, e.g. [0.0005, 0.001, 0.002]
@@ -467,10 +469,10 @@ def calculate_hair_metrics(
         verbose (bool): whether to have additional info printed into to the console regarding procession of the quantitative measures calculation (default: False).
 
     Returns:
-        None, calculated precision, recall and F1_score will be printed to the console for different thresholds.
+        Tensor, with shape [__num_thresholds__, 3]: precision, recall and F1_score (percent) for each pair of thresholds. They are also printed to the console.
 
     """
-    _C.calculate_hair_metrics(
+    return _C.calculate_hair_metrics(
         position_thresholds,
         direction_thresholds,
         gt_positions,

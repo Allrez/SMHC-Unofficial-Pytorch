@@ -17,9 +17,14 @@ namespace solution
         //     //                                                             20.f * M_PI / 180.0f };
         // }
 
+        // Precision, recall and F-score (in percent) of the estimated points against the
+        // ground truth points, for each pair of thresholds: position thresholds in metres,
+        // direction thresholds in degrees, applied to the undirected angle between the
+        // directions. The scores are printed and written to out_scores as
+        // [precision, recall, f_score] per threshold (thresholds_num * 3 floats).
         int run(
             const float* position_thresholds,
-            const float* direction_thresholds,
+            const float* direction_thresholds_deg,
             const int thresholds_num,
             const float* gt_positions,
             const float* gt_directions,
@@ -27,6 +32,7 @@ namespace solution
             const float* estimated_positions,
             const float* estimated_directions,
             const int estimated_points_num,
+            float* out_scores,
             const bool verbose=false
         );
 

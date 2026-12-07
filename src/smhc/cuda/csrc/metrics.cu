@@ -18,7 +18,7 @@ void process_neighbor(
     const float3& neighbor_position,
     float3& neighbor_direction,
     const float search_radius,
-    const float angle_diff_thresh,
+    const float angle_diff_thresh_rad,
     bool& verified
 
 )
@@ -30,12 +30,14 @@ void process_neighbor(
     if (sqrtf(sqr_dist) > search_radius)
         return;
 
-    float dir_diff = acosf(dot_product(ref_direction, neighbor_direction) / (get_normf3(ref_direction) * get_normf3(neighbor_direction)));
-    // in case neighbor_dir and ref_dir are completely aligned acosf() can generate nan
-    if (dir_diff != dir_diff)
-        dir_diff = 0.f;
-    dir_diff = M_PI_2 - fabsf(dir_diff - M_PI_2);
-    if (dir_diff > angle_diff_thresh)
+    // a direction of zero (or non-finite) length matches no direction
+    const float norms_product = get_normf3(ref_direction) * get_normf3(neighbor_direction);
+    if (!std::isfinite(norms_product) || norms_product <= 0.f)
+        return;
+
+    // undirected angle in [0, pi/2]: a direction and its reverse are equivalent
+    const float abs_cos = fminf(fabsf(dot_product(ref_direction, neighbor_direction)) / norms_product, 1.f);
+    if (acosf(abs_cos) > angle_diff_thresh_rad)
         return;
 
     verified = true;
@@ -49,7 +51,7 @@ void traverse_tree(
     const float3& ref_position,
     const float3& ref_direction,
     const float search_radius,
-    const float angle_diff_thresh,
+    const float angle_diff_thresh_rad,
     bool& verified
 )
 {
@@ -76,7 +78,7 @@ void traverse_tree(
                 curr_node.position,
                 curr_node.direction,
                 search_radius,
-                angle_diff_thresh,
+                angle_diff_thresh_rad,
                 verified
             );
 
@@ -124,7 +126,7 @@ void evaluate_for_particle_set(
     const int src_points_num,
     const int dst_points_num,
     const float distance_threshold,
-    const float angle_threshold,
+    const float angle_threshold_rad,
     float& result,
     const bool verbose
 )
@@ -139,7 +141,7 @@ void evaluate_for_particle_set(
         {
             totoal_processed_points++;
             if (totoal_processed_points % 10000 == 0 && verbose)
-                printf("\rProcess... %d / %zd (%.2f%%)", totoal_processed_points, src_points_num, 100.f * totoal_processed_points / src_points_num);
+                printf("\rProcess... %d / %d (%.2f%%)", totoal_processed_points, src_points_num, 100.f * totoal_processed_points / src_points_num);
         }
 
         bool verified = false;
@@ -149,7 +151,7 @@ void evaluate_for_particle_set(
             src_pc[p_idx].position,
             src_pc[p_idx].direction,
             distance_threshold,
-            angle_threshold,
+            angle_threshold_rad,
             verified
         );
             
@@ -173,7 +175,7 @@ void evaluate_for_particle_set(
 
 int run(
     const float* position_thresholds,
-    const float* direction_thresholds,
+    const float* direction_thresholds_deg,
     const int thresholds_num,
     const float* gt_positions,
     const float* gt_directions,
@@ -181,32 +183,35 @@ int run(
     const float* estimated_positions,
     const float* estimated_directions,
     const int estimated_points_num,
+    float* out_scores,
     const bool verbose
 )
 {
 
     // loading the gt particles
-    const int gt_particles_size_byte = gt_particles_num * sizeof(pc_structs::detailed);
+    const size_t gt_particles_size_byte = static_cast<size_t>(gt_particles_num) * sizeof(pc_structs::detailed);
     pc_structs::detailed* gt_particles = (pc_structs::detailed*)malloc(gt_particles_size_byte);
     memset(gt_particles, 0, gt_particles_size_byte);
     
     // loading the gt point cloud data, into the position+direction structure array
     for(int i{0}; i < gt_particles_num; ++i)
     {
-        gt_particles[i] = {{gt_directions[3*i + 0], gt_directions[3*i+1], gt_directions[3*i+2]},
-                            {gt_positions[3*i + 0], gt_positions[3*i+1], gt_positions[3*i+2]}};
+        const size_t j = 3 * static_cast<size_t>(i);
+        gt_particles[i] = {{gt_directions[j + 0], gt_directions[j + 1], gt_directions[j + 2]},
+                            {gt_positions[j + 0], gt_positions[j + 1], gt_positions[j + 2]}};
     }
 
 
     // container for the estimated particles
-    int estimated_particles_size_byte = estimated_points_num * sizeof(pc_structs::detailed);
+    const size_t estimated_particles_size_byte = static_cast<size_t>(estimated_points_num) * sizeof(pc_structs::detailed);
     pc_structs::detailed* estimated_particles = (pc_structs::detailed*)malloc(estimated_particles_size_byte);
 
     // loading the estimated strands into the position+direction structure array
     for (int p_i=0; p_i < estimated_points_num; ++p_i)
     {
-        float3 pos = {estimated_positions[3*p_i], estimated_positions[3*p_i+1], estimated_positions[3*p_i+2]};
-        float3 dir = {estimated_directions[3*p_i], estimated_directions[3*p_i+1], estimated_directions[3*p_i+2]};
+        const size_t j = 3 * static_cast<size_t>(p_i);
+        float3 pos = {estimated_positions[j], estimated_positions[j + 1], estimated_positions[j + 2]};
+        float3 dir = {estimated_directions[j], estimated_directions[j + 1], estimated_directions[j + 2]};
         estimated_particles[p_i] = { dir, pos };
     }
 
@@ -243,13 +248,16 @@ int run(
         float precision;
         float recall;
 
+        // the direction thresholds are given in degrees, the angles are compared in radians
+        const float direction_threshold_rad = direction_thresholds_deg[i] * static_cast<float>(M_PI) / 180.f;
+
         // evaluating for gt particles results in recall
         evaluate_for_particle_set(gt_particles, 
             estimated_particles, 
             gt_particles_num, 
             estimated_points_num, 
             position_thresholds[i], 
-            direction_thresholds[i], 
+            direction_threshold_rad, 
             recall,
             verbose
         );
@@ -260,20 +268,24 @@ int run(
             estimated_points_num, 
             gt_particles_num, 
             position_thresholds[i], 
-            direction_thresholds[i], 
+            direction_threshold_rad, 
             precision,
             verbose
         );
 
-        float f_score = 2 * (precision * recall) / (precision + recall);
+        const float f_score = (precision + recall > 0.f) ? 2.f * (precision * recall) / (precision + recall) : 0.f;
         printf("for radius range: %.4f, \t angle range: %.4f, \t precision: %.4f, \t recall: %.4f, \t f_score:%.4f\n",
-            position_thresholds[i], direction_thresholds[i], precision, recall, f_score);
+            position_thresholds[i], direction_thresholds_deg[i], precision, recall, f_score);
 
+        out_scores[3 * i + 0] = precision;
+        out_scores[3 * i + 1] = recall;
+        out_scores[3 * i + 2] = f_score;
     }
 
 
     CUDA_SAFE_CALL(cudaFree(d_gt_pc));
     CUDA_SAFE_CALL(cudaFree(d_estimated_pc));
+    CUDA_SAFE_CALL(cudaFree(d_world_bounds));
 
     free(gt_particles);
     free(estimated_particles);

@@ -132,14 +132,16 @@ if __name__ == "__main__":
     parser.add_argument(
         "--distance_evaluation_thresholds",
         nargs="+",
-        type=int,
+        type=float,
         default=[0.0005, 0.001, 0.002],
+        help="positional thresholds of the evaluation (meters)",
     )
     parser.add_argument(
         "--direction_evaluation_thresholds",
         nargs="+",
-        type=int,
+        type=float,
         default=[5.0, 10.0, 20.0],
+        help="directional thresholds of the evaluation (degrees)",
     )
 
     args = parser.parse_args(sys.argv[1:])
