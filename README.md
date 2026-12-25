@@ -233,7 +233,7 @@ To provide a baseline for expected performance, the following benchmarks were re
 
 If you use this work in your research, please cite the original paper to credit the authors' methodology.
 
-Additionally, if this specific implementation (codebase) was helpful to your work, please cite this repository as well. This helps others find the code and supports the maintenance of this project.
+Additionally, if this specific implementation (codebase) was helpful to your work, please cite the STITCH paper, in which it was used.
 
 **Cite the Original Paper**
 ```bibtex
@@ -248,11 +248,12 @@ Additionally, if this specific implementation (codebase) was helpful to your wor
 
 **Cite this Implementation**
 ```bibtex
-@misc{vafaei2026hair,
-  author = {Alireza Vafaei},
-  title = {Reimplementation of strand-accurate multi-view hair capture},
-  note = {https://github.com/Allrez/SMHC-Unofficial-Pytorch.git},
-  year = {2026}
+@article{vafaei2026stitch,
+  author  = {Vafaei, Alireza and Spindler, Jan and Dr{\"o}ge, Hannah and Plack, Markus and Stotko, Patrick and Klein, Reinhard},
+  title   = {{STITCH}: Structure Tensor Informed Topologically Coherent Hair Reconstruction},
+  journal = {Computer Graphics Forum},
+  year    = {2026},
+  doi     = {10.1111/cgf.70640}
 }
 ```
 
